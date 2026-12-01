@@ -23,7 +23,9 @@ final class MenuHandler: NSObject, NSMenuDelegate {
     var doubleClickPlayPauseItem: NSMenuItem!
     var doubleClickCustomItem: NSMenuItem!
     var vuMeterItem: NSMenuItem!
-    var ledItem: NSMenuItem!
+    var ledModeItems: [LEDMode: NSMenuItem] = [:]
+    var ledBrightnessItems: [LEDBrightness: NSMenuItem] = [:]
+    var ledPulseSpeedItems: [LEDPulseSpeed: NSMenuItem] = [:]
     var longPressRightItem: NSMenuItem!
     var longPressLeftItem: NSMenuItem!
     var longPressDoubleItem: NSMenuItem!
@@ -59,7 +61,15 @@ final class MenuHandler: NSObject, NSMenuDelegate {
         doubleClickCustomItem.state    = (defaultSettings.doubleClickAction.customBinding != nil) ? .on : .off
         doubleClickCustomItem.title    = customKeypressTitle(defaultSettings.doubleClickAction.customBinding)
         vuMeterItem.state             = vuMeterEnabled ? .on : .off
-        ledItem.state                 = ledEnabled ? .on : .off
+        // LED submenu: the active mode is checked, and inside Always On / Pulse only the
+        // active mode's setting is checked, so one glance shows exactly what the light is doing.
+        for (mode, item) in ledModeItems { item.state = (mode == ledMode) ? .on : .off }
+        for (level, item) in ledBrightnessItems {
+            item.state = (ledMode == .alwaysOn && level == ledBrightness) ? .on : .off
+        }
+        for (speed, item) in ledPulseSpeedItems {
+            item.state = (ledMode == .pulse && speed == ledPulseSpeed) ? .on : .off
+        }
         // Hold Key lives in this same menu but is a separate field (holdKey), not one more
         // LongPressAction case — so its checkmark and every other item's checkmark here are
         // kept mutually exclusive by hand: none of the other actions show as checked while a
@@ -195,16 +205,31 @@ final class MenuHandler: NSObject, NSMenuDelegate {
                 if #available(macOS 14.2, *) { startAudioMeter() }
             } else {
                 stopAudioMeter()
-                setLEDOffMain(80)
+                restLED()
             }
         }
         updateMenuState()
     }
 
-    @objc func toggleLED() {
-        ledEnabled.toggle()
-        defaults.set(ledEnabled, forKey: kLEDEnabled)
-        if driver.isConnected { setLEDOffMain(80) }
+    // Menu items carry their enum's raw value in representedObject.
+    @objc func selectLEDMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let mode = LEDMode(rawValue: raw) else { return }
+        setLEDMode(mode)
+        updateMenuState()
+    }
+
+    @objc func selectLEDBrightness(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Int,
+              let level = LEDBrightness(rawValue: UInt8(clamping: raw)) else { return }
+        setLEDBrightnessLevel(level)
+        setLEDMode(.alwaysOn)
+        updateMenuState()
+    }
+
+    @objc func selectLEDPulseSpeed(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let speed = LEDPulseSpeed(rawValue: raw) else { return }
+        setLEDPulseSpeed(speed)
+        setLEDMode(.pulse)
         updateMenuState()
     }
 
@@ -284,7 +309,7 @@ final class MenuHandler: NSObject, NSMenuDelegate {
             ("Shift + Option + turn (scroll mode)", " – Scroll on the alternate axis in fine mode."),
             ("Press + turn (audio or scroll mode)", " – Skip to next or previous track in the current media player."),
             ("Shift + click/double-click", " – When set to Mute/Unmute or Play/Pause, alternates to the other action instead.\n"),
-            ("LED Light", " – Enable or disable the device's LED light.\n"),
+            ("LED", " – Choose how the light behaves: Off, Always On, Track System Volume (brighter as volume goes up, dark when muted) or Pulse. Choose a brightness under Always On and a speed under Pulse.\n"),
             ("Configure Scripts", " – Sets shell commands for long press (and Shift+long press).\n"),
             ("Configure Applications", " – Override the mode and its settings for specific apps, independent of the defaults above. Add an app, then set its mode (Scroll/Audio/Keypress) and behavior.\n"),
             ("Feedback/bug report", " - Let us know if you have any issues or suggestions."),
@@ -554,10 +579,45 @@ func buildMenu() {
 
     menu.addItem(NSMenuItem.separator())
 
-    let ledItem = NSMenuItem(title: "LED Light", action: #selector(MenuHandler.toggleLED), keyEquivalent: "")
-    ledItem.target = menuHandler
-    menuHandler.ledItem = ledItem
-    menu.addItem(ledItem)
+    // LED submenu, like Griffin's original Light settings. Settings nest under the mode they
+    // belong to (Always On > Brightness, Pulse > Pulse Speed); picking one also selects its mode.
+    // Off and Track System Volume have no settings, so they're plain clickable items.
+    let ledMenu = NSMenu()
+    for mode in LEDMode.allCases {
+        let item = NSMenuItem(title: mode.title, action: nil, keyEquivalent: "")
+        item.representedObject = mode.rawValue
+        switch mode {
+        case .alwaysOn:
+            let brightnessMenu = NSMenu()
+            for level in LEDBrightness.allCases {
+                let sub = NSMenuItem(title: level.title, action: #selector(MenuHandler.selectLEDBrightness(_:)), keyEquivalent: "")
+                sub.target = menuHandler
+                sub.representedObject = Int(level.rawValue)
+                menuHandler.ledBrightnessItems[level] = sub
+                brightnessMenu.addItem(sub)
+            }
+            item.submenu = brightnessMenu
+        case .pulse:
+            let pulseSpeedMenu = NSMenu()
+            for speed in LEDPulseSpeed.allCases {
+                let sub = NSMenuItem(title: speed.title, action: #selector(MenuHandler.selectLEDPulseSpeed(_:)), keyEquivalent: "")
+                sub.target = menuHandler
+                sub.representedObject = speed.rawValue
+                menuHandler.ledPulseSpeedItems[speed] = sub
+                pulseSpeedMenu.addItem(sub)
+            }
+            item.submenu = pulseSpeedMenu
+        case .off, .trackVolume:
+            item.action = #selector(MenuHandler.selectLEDMode(_:))
+            item.target = menuHandler
+        }
+        menuHandler.ledModeItems[mode] = item
+        ledMenu.addItem(item)
+    }
+
+    let ledSub = NSMenuItem(title: "LED", action: nil, keyEquivalent: "")
+    ledSub.submenu = ledMenu
+    menu.addItem(ledSub)
 
     let configScriptsItem = NSMenuItem(title: "Configure Scripts...", action: #selector(MenuHandler.configureScripts), keyEquivalent: "")
     configScriptsItem.target = menuHandler

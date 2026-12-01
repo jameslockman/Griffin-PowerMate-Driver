@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import CoreAudio
+import AudioToolbox
 
 // MARK: - Mute state
 
@@ -92,4 +93,37 @@ func setMuted(_ muted: Bool) {
     var value: UInt32 = muted ? 1 : 0
     let size = UInt32(MemoryLayout<UInt32>.size)
     AudioObjectSetPropertyData(deviceID, &addr, 0, nil, size, &value)
+}
+
+// MARK: - Volume reading (for the LED's Track System Volume mode)
+
+/// System output volume, 0...1, from the default output device's virtual main volume.
+/// nil if the device doesn't expose one (some HDMI/digital outputs).
+func currentOutputVolume() -> Float? {
+    guard let deviceID = outputDevice() else { return nil }
+    var addr = AudioObjectPropertyAddress(
+        mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+        mScope: kAudioDevicePropertyScopeOutput,
+        mElement: kAudioObjectPropertyElementMain
+    )
+    guard AudioObjectHasProperty(deviceID, &addr) else { return nil }
+    var volume: Float32 = 0
+    var size = UInt32(MemoryLayout<Float32>.size)
+    guard AudioObjectGetPropertyData(deviceID, &addr, 0, nil, &size, &volume) == noErr else { return nil }
+    return volume
+}
+
+/// Muted per the device when it reports mute, else per our software flag (see _isMuted).
+func isOutputMutedForLED() -> Bool {
+    guard let deviceID = outputDevice() else { return _isMuted }
+    var addr = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyMute,
+        mScope: kAudioDevicePropertyScopeOutput,
+        mElement: kAudioObjectPropertyElementMain
+    )
+    guard AudioObjectHasProperty(deviceID, &addr) else { return _isMuted }
+    var value: UInt32 = 0
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    guard AudioObjectGetPropertyData(deviceID, &addr, 0, nil, &size, &value) == noErr else { return _isMuted }
+    return value != 0
 }

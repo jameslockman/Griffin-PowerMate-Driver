@@ -25,8 +25,8 @@ let kLEDEnabled       = "ledEnabled"
 // VU meter defaults to true for existing users; only false if explicitly disabled.
 var vuMeterEnabled = defaults.object(forKey: kVUMeter) == nil ? true : defaults.bool(forKey: kVUMeter)
 
-// LED light defaults to on; when off, every LED update is sent as 0 (see setLEDOffMain).
-var ledEnabled = defaults.object(forKey: kLEDEnabled) == nil ? true : defaults.bool(forKey: kLEDEnabled)
+// LED mode, brightness and pulse speed live in LEDControl.swift (ledMode replaces the
+// 1.0.21 kLEDEnabled flag, which is still read once for migration and kept in sync).
 
 // MARK: - Click action
 
