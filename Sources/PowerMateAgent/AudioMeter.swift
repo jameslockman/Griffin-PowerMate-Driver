@@ -22,14 +22,15 @@ private func loadSound(_ name: String) -> NSSound? {
 /// toAudio: false → switching back to scroll mode ("ToScroll" bundle sound or "Glass" fallback)
 func signalModeChange(toAudio: Bool) {
     ledQueue.async {
-        guard ledEnabled else { return }
+        // Flash only where transient LED effects are shown (see setLEDOffMain).
+        guard ledMode == .alwaysOn else { return }
         for _ in 0..<2 {
             _ = driver.setLEDBrightness(255)
             Thread.sleep(forTimeInterval: 0.055)
             _ = driver.setLEDBrightness(0)
             Thread.sleep(forTimeInterval: 0.055)
         }
-        _ = driver.setLEDBrightness(80)
+        _ = driver.setLEDBrightness(ledBrightness.rawValue)
     }
     DispatchQueue.main.async {
         let sound = toAudio ? loadSound("ToAudio") ?? NSSound(named: "Tink")
@@ -155,5 +156,5 @@ func stopAudioMeter() {
         if #available(macOS 14.2, *) { AudioHardwareDestroyProcessTap(audioTapID) }
         audioTapID = 0
     }
-    if !isButtonDown { setLEDOffMain(80) }
+    if !isButtonDown { restLED() }
 }

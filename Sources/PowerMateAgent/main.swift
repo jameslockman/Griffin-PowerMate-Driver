@@ -343,11 +343,11 @@ driver.onButtonUp = {
     if throbTimer != nil {
         lastRotationTime = CFAbsoluteTimeGetCurrent()
     } else {
-        setLEDOffMain(80)
+        restLED()
     }
 }
 
-driver.onConnect    = { updateStatusIcon(); updateDockIcon(); setLEDOffMain(80) }
+driver.onConnect    = { updateStatusIcon(); updateDockIcon(); restLED() }
 driver.onDisconnect = {
     // No button-up is coming for a press interrupted by unplug or sleep — release by hand.
     endHoldKey()
@@ -375,7 +375,7 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
     // touched at all, which broke the status-item menu from opening entirely.
     startTrackingRealModifierFlags()
     if driver.isConnected {
-        setLEDOffMain(80)
+        restLED()
     }
     // Restore audio meter if audio mode was saved as enabled from a previous session.
     if defaultSettings.mode == .audio {
@@ -418,7 +418,7 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
 let wsCenter = NSWorkspace.shared.notificationCenter
 wsCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in
     stopAudioMeter()
-    setLEDOffMain(0)
+    darkenLEDNow()
     driver.stop()
 }
 wsCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in

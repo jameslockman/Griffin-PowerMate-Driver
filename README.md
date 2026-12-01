@@ -37,7 +37,7 @@ The PowerMate can also act as a mouse button. **Click**, **Double-click**, and *
 
 <img width="350"  alt="Script execution mode" src="/images/configureScripts.png" />
 
-**Audio mode**: Enable "Audio mode" in the menu and the knob adjusts system volume while the button toggles mute. When audio mode is active, the LED brightens and dims in sync with the amplitude of whatever is playing through your speakers. A short sound cue confirms the switch — up when entering audio mode, and down when returning to scroll. The menu bar icon's ring turns blue while audio mode is active so you can tell at a glance which mode you're in. You can also enable the **VU Meter**, which will pulse the PowerMate's LED to match your audio stream. You can also disable the LED completely using the "LED light" menu option.
+**Audio mode**: Enable "Audio mode" in the menu and the knob adjusts system volume while the button toggles mute. When audio mode is active, the LED brightens and dims in sync with the amplitude of whatever is playing through your speakers. A short sound cue confirms the switch — up when entering audio mode, and down when returning to scroll. The menu bar icon's ring turns blue while audio mode is active so you can tell at a glance which mode you're in. You can also enable the **VU Meter**, which will pulse the PowerMate's LED to match your audio stream. The **LED** submenu sets how the light behaves: Off, Always On, Track System Volume (brighter as the volume goes up, dark when muted) or Pulse. Choose a brightness under Always On and a speed under Pulse.
 
 Volume control works exactly like the physical keyboard volume keys:
 
