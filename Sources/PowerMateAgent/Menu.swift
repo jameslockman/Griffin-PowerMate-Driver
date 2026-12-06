@@ -13,20 +13,32 @@ final class MenuHandler: NSObject, NSMenuDelegate {
     var keypressModeItem: NSMenuItem!
     var clickLeftClickItem: NSMenuItem!
     var clickRightClickItem: NSMenuItem!
-    var clickMuteItem: NSMenuItem!
+    var clickMuteMicrophoneItem: NSMenuItem!
+    var clickMutePlaybackItem: NSMenuItem!
+    var clickMuteMicrophoneAndPlaybackItem: NSMenuItem!
+    var clickMuteMenuItem: NSMenuItem!
     var clickPlayPauseItem: NSMenuItem!
     var clickCustomItem: NSMenuItem!
     var doubleClickNoneItem: NSMenuItem!
     var doubleClickLeftClickItem: NSMenuItem!
     var doubleClickRightClickItem: NSMenuItem!
-    var doubleClickMuteItem: NSMenuItem!
+    var doubleClickMuteMicrophoneItem: NSMenuItem!
+    var doubleClickMutePlaybackItem: NSMenuItem!
+    var doubleClickMuteMicrophoneAndPlaybackItem: NSMenuItem!
+    var doubleClickMuteMenuItem: NSMenuItem!
     var doubleClickPlayPauseItem: NSMenuItem!
     var doubleClickCustomItem: NSMenuItem!
     var vuMeterItem: NSMenuItem!
-    var ledItem: NSMenuItem!
+    var ledVUMeterItem: NSMenuItem!
+    var ledModeItems: [LEDMode: NSMenuItem] = [:]
+    var ledBrightnessItems: [LEDBrightness: NSMenuItem] = [:]
+    var ledPulseSpeedItems: [LEDPulseSpeed: NSMenuItem] = [:]
     var longPressRightItem: NSMenuItem!
     var longPressLeftItem: NSMenuItem!
     var longPressDoubleItem: NSMenuItem!
+    var longPressMuteMicrophoneItem: NSMenuItem!
+    var longPressMutePlaybackItem: NSMenuItem!
+    var longPressMuteMicrophoneAndPlaybackItem: NSMenuItem!
     var longPressToggleAudioScrollItem: NSMenuItem!
     var longPressToggleAudioKeypressItem: NSMenuItem!
     var longPressToggleScrollKeypressItem: NSMenuItem!
@@ -47,19 +59,38 @@ final class MenuHandler: NSObject, NSMenuDelegate {
         keypressModeItem.state        = defaultSettings.mode == .keypress ? .on : .off
         clickLeftClickItem.state      = (defaultSettings.clickAction == .leftClick) ? .on : .off
         clickRightClickItem.state     = (defaultSettings.clickAction == .rightClick) ? .on : .off
-        clickMuteItem.state           = (defaultSettings.clickAction == .mute) ? .on : .off
+        clickMuteMicrophoneItem.state = (defaultSettings.clickAction == .muteMicrophone) ? .on : .off
+        clickMutePlaybackItem.state = (defaultSettings.clickAction == .mutePlayback) ? .on : .off
+        clickMuteMicrophoneAndPlaybackItem.state = (defaultSettings.clickAction == .muteMicrophoneAndPlayback) ? .on : .off
+        clickMuteMenuItem.state = [
+            .muteMicrophone, .mutePlayback, .muteMicrophoneAndPlayback
+        ].contains(defaultSettings.clickAction) ? .on : .off
         clickPlayPauseItem.state      = (defaultSettings.clickAction == .playPause) ? .on : .off
         clickCustomItem.state         = (defaultSettings.clickAction.customBinding != nil) ? .on : .off
         clickCustomItem.title         = customKeypressTitle(defaultSettings.clickAction.customBinding)
         doubleClickNoneItem.state      = (defaultSettings.doubleClickAction == .none) ? .on : .off
         doubleClickLeftClickItem.state = (defaultSettings.doubleClickAction == .leftClick) ? .on : .off
         doubleClickRightClickItem.state = (defaultSettings.doubleClickAction == .rightClick) ? .on : .off
-        doubleClickMuteItem.state      = (defaultSettings.doubleClickAction == .mute) ? .on : .off
+        doubleClickMuteMicrophoneItem.state = (defaultSettings.doubleClickAction == .muteMicrophone) ? .on : .off
+        doubleClickMutePlaybackItem.state = (defaultSettings.doubleClickAction == .mutePlayback) ? .on : .off
+        doubleClickMuteMicrophoneAndPlaybackItem.state = (defaultSettings.doubleClickAction == .muteMicrophoneAndPlayback) ? .on : .off
+        doubleClickMuteMenuItem.state = [
+            .muteMicrophone, .mutePlayback, .muteMicrophoneAndPlayback
+        ].contains(defaultSettings.doubleClickAction) ? .on : .off
         doubleClickPlayPauseItem.state = (defaultSettings.doubleClickAction == .playPause) ? .on : .off
         doubleClickCustomItem.state    = (defaultSettings.doubleClickAction.customBinding != nil) ? .on : .off
         doubleClickCustomItem.title    = customKeypressTitle(defaultSettings.doubleClickAction.customBinding)
         vuMeterItem.state             = vuMeterEnabled ? .on : .off
-        ledItem.state                 = ledEnabled ? .on : .off
+        ledVUMeterItem.state          = vuMeterEnabled ? .on : .off
+        // LED submenu: the active mode is checked, and inside Resting Brightness / Pulse only the
+        // active mode's setting is checked, so one glance shows exactly what the light is doing.
+        for (mode, item) in ledModeItems { item.state = (mode == ledMode) ? .on : .off }
+        for (level, item) in ledBrightnessItems {
+            item.state = (ledMode == .alwaysOn && level == ledBrightness) ? .on : .off
+        }
+        for (speed, item) in ledPulseSpeedItems {
+            item.state = (ledMode == .pulse && speed == ledPulseSpeed) ? .on : .off
+        }
         // Hold Key lives in this same menu but is a separate field (holdKey), not one more
         // LongPressAction case — so its checkmark and every other item's checkmark here are
         // kept mutually exclusive by hand: none of the other actions show as checked while a
@@ -68,6 +99,9 @@ final class MenuHandler: NSObject, NSMenuDelegate {
         longPressRightItem.state               = (noHoldKey && defaultSettings.longPressAction == .rightClick) ? .on : .off
         longPressLeftItem.state                = (noHoldKey && defaultSettings.longPressAction == .leftClick) ? .on : .off
         longPressDoubleItem.state              = (noHoldKey && defaultSettings.longPressAction == .doubleClick) ? .on : .off
+        longPressMuteMicrophoneItem.state = (noHoldKey && defaultSettings.longPressAction == .muteMicrophone) ? .on : .off
+        longPressMutePlaybackItem.state = (noHoldKey && defaultSettings.longPressAction == .mutePlayback) ? .on : .off
+        longPressMuteMicrophoneAndPlaybackItem.state = (noHoldKey && defaultSettings.longPressAction == .muteMicrophoneAndPlayback) ? .on : .off
         longPressToggleAudioScrollItem.state    = (noHoldKey && defaultSettings.longPressAction == .toggleMode(.audioScroll)) ? .on : .off
         longPressToggleAudioKeypressItem.state  = (noHoldKey && defaultSettings.longPressAction == .toggleMode(.audioKeypress)) ? .on : .off
         longPressToggleScrollKeypressItem.state = (noHoldKey && defaultSettings.longPressAction == .toggleMode(.scrollKeypress)) ? .on : .off
@@ -160,7 +194,9 @@ final class MenuHandler: NSObject, NSMenuDelegate {
 
     @objc func setClickLeftClick()  { setClickAction(.leftClick) }
     @objc func setClickRightClick() { setClickAction(.rightClick) }
-    @objc func setClickMute()       { setClickAction(.mute) }
+    @objc func setClickMuteMicrophone()            { setClickAction(.muteMicrophone) }
+    @objc func setClickMutePlayback()              { setClickAction(.mutePlayback) }
+    @objc func setClickMuteMicrophoneAndPlayback() { setClickAction(.muteMicrophoneAndPlayback) }
     @objc func setClickPlayPause()  { setClickAction(.playPause) }
 
     @objc func setClickCustom() {
@@ -178,7 +214,9 @@ final class MenuHandler: NSObject, NSMenuDelegate {
     @objc func setDoubleClickNone()       { setDoubleClickAction(.none) }
     @objc func setDoubleClickLeftClick()  { setDoubleClickAction(.leftClick) }
     @objc func setDoubleClickRightClick() { setDoubleClickAction(.rightClick) }
-    @objc func setDoubleClickMute()       { setDoubleClickAction(.mute) }
+    @objc func setDoubleClickMuteMicrophone()            { setDoubleClickAction(.muteMicrophone) }
+    @objc func setDoubleClickMutePlayback()              { setDoubleClickAction(.mutePlayback) }
+    @objc func setDoubleClickMuteMicrophoneAndPlayback() { setDoubleClickAction(.muteMicrophoneAndPlayback) }
     @objc func setDoubleClickPlayPause()  { setDoubleClickAction(.playPause) }
 
     @objc func setDoubleClickCustom() {
@@ -195,16 +233,31 @@ final class MenuHandler: NSObject, NSMenuDelegate {
                 if #available(macOS 14.2, *) { startAudioMeter() }
             } else {
                 stopAudioMeter()
-                setLEDOffMain(80)
+                restLED()
             }
         }
         updateMenuState()
     }
 
-    @objc func toggleLED() {
-        ledEnabled.toggle()
-        defaults.set(ledEnabled, forKey: kLEDEnabled)
-        if driver.isConnected { setLEDOffMain(80) }
+    // Menu items carry their enum's raw value in representedObject.
+    @objc func selectLEDMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let mode = LEDMode(rawValue: raw) else { return }
+        setLEDMode(mode)
+        updateMenuState()
+    }
+
+    @objc func selectLEDBrightness(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Int,
+              let level = LEDBrightness(rawValue: UInt8(clamping: raw)) else { return }
+        setLEDBrightnessLevel(level)
+        setLEDMode(.alwaysOn)
+        updateMenuState()
+    }
+
+    @objc func selectLEDPulseSpeed(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let speed = LEDPulseSpeed(rawValue: raw) else { return }
+        setLEDPulseSpeed(speed)
+        setLEDMode(.pulse)
         updateMenuState()
     }
 
@@ -221,6 +274,9 @@ final class MenuHandler: NSObject, NSMenuDelegate {
     @objc func setLongPressRightClick()          { setLongPressAction(.rightClick) }
     @objc func setLongPressLeftClick()           { setLongPressAction(.leftClick) }
     @objc func setLongPressDoubleClick()         { setLongPressAction(.doubleClick) }
+    @objc func setLongPressMuteMicrophone()            { setLongPressAction(.muteMicrophone) }
+    @objc func setLongPressMutePlayback()              { setLongPressAction(.mutePlayback) }
+    @objc func setLongPressMuteMicrophoneAndPlayback() { setLongPressAction(.muteMicrophoneAndPlayback) }
     @objc func setLongPressToggleAudioScroll()    { setLongPressAction(.toggleMode(.audioScroll)) }
     @objc func setLongPressToggleAudioKeypress()  { setLongPressAction(.toggleMode(.audioKeypress)) }
     @objc func setLongPressToggleScrollKeypress() { setLongPressAction(.toggleMode(.scrollKeypress)) }
@@ -267,14 +323,14 @@ final class MenuHandler: NSObject, NSMenuDelegate {
         let lines: [(String, String)] = [
             ("", "PowerMate Agent runs in the background and turns the PowerMate into a scroll wheel or volume control. It can also run scripts.\n"),
             ("Scroll mode, Audio mode, Keypress mode", " – Mutually exclusive: pick one to set what turning the PowerMate does by default."),
-            ("VU Meter", " – Pulse the blue LED in time with your audio stream when in Audio mode."),
+            ("VU Meter", " – Pulse the blue LED in time with your audio stream when in Audio mode and a Resting Brightness is selected. Resting Brightness > Off disables the LED, including the VU Meter."),
             ("Prefer Fine volume in audio mode", " – Swap normal and fine volume steps in audio mode."),
             ("Reverse scroll direction", " – Reverses the scroll direction in scroll mode."),
             ("Prefer Fine scrolling", " – Scroll by single-pixel increments instead of the default coarse step for precise control."),
             ("Keypress mode", " – Turning sends a configured keystroke instead of scrolling (disables Audio mode). Configure the keys, including Shift/Option/Command/Press variants, via \"Configure Keypress Mode...\"."),
             ("Press + Turn Fires Once Per Press", " – Turns Press + Turn into a flick: hold the button, one nudge left or right, release, one keypress — instead of repeating per detent. Applies wherever Press + Turn sends a key: in Keypress mode, or in any mode once a hold key is set. Useful for toggling something such as a quick-note window, which repeating would undo. Configurable per app in \"Configure Applications...\", alongside Long press.\n"),
-            ("Click / Double-click", " – Set what the button does on a click or double-click: Left-click, Right-click, Mute/Unmute, Play/Pause, or a Custom Keypress you record. Applies the same in every mode. Double-click defaults to None (no detection delay added to clicks) until you configure one. For Mute/Unmute or Play/Pause, hold Shift to use the other action."),
-            ("Long press", " – Right-click, left-click, double-click, toggle between two modes (Audio/Scroll, Audio/Keypress, or Scroll/Keypress), toggle fine/coarse scrolling, run a script, or a Custom Keypress. Configurable per app in \"Configure Applications...\"."),
+            ("Click / Double-click", " – Set what the button does on a click or double-click: Left-click, Right-click, Mute microphone, Mute playback, Mute microphone and playback, Play/Pause, or a Custom Keypress you record. Applies the same in every mode. Double-click defaults to None (no detection delay added to clicks) until you configure one. For Mute playback or Play/Pause, hold Shift to use the other action."),
+            ("Long press", " – Right-click, left-click, double-click, mute the microphone, mute playback, mute both, toggle between two modes (Audio/Scroll, Audio/Keypress, or Scroll/Keypress), toggle fine/coarse scrolling, run a script, or a Custom Keypress. Configurable per app in \"Configure Applications...\"."),
             ("Hold key", " – In the Long press menu: holds a single key down for exactly as long as the PowerMate button is held, for push-to-talk dictation and anything else that reacts to a key being held. A bare modifier such as Fn can be recorded. A short tap still performs the Click action (and a double-click its action, if one is set); the key engages once the button has been held for 0.2 s. With Click and Double-click both None it engages immediately. Long press does nothing while a hold key is set. Press + Turn sends the Keypress-mode \"Press + Turn\" key in every mode (instead of skipping tracks) and cancels the hold, so you can step through just-dictated text. Configurable per app in \"Configure Applications...\", same as the other Long press options.\n"),
             ("Modifiers:", ""),
             ("Fn + turn", " – Momentarily toggle between scroll and audio mode."),
@@ -284,7 +340,7 @@ final class MenuHandler: NSObject, NSMenuDelegate {
             ("Shift + Option + turn (scroll mode)", " – Scroll on the alternate axis in fine mode."),
             ("Press + turn (audio or scroll mode)", " – Skip to next or previous track in the current media player."),
             ("Shift + click/double-click", " – When set to Mute/Unmute or Play/Pause, alternates to the other action instead.\n"),
-            ("LED Light", " – Enable or disable the device's LED light.\n"),
+            ("LED", " – Choose how the light behaves: Resting Brightness (Off or a selected brightness), VU Meter, Track System Volume (brighter as volume goes up, dark when muted) or Pulse. Resting Brightness > Off completely disables the LED, including the VU Meter, button and mode-change flashes, and turning effects. The VU Meter switch is also available above the LED menu. Choose a brightness under Resting Brightness and a speed under Pulse.\n"),
             ("Configure Scripts", " – Sets shell commands for long press (and Shift+long press).\n"),
             ("Configure Applications", " – Override the mode and its settings for specific apps, independent of the defaults above. Add an app, then set its mode (Scroll/Audio/Keypress) and behavior.\n"),
             ("Feedback/bug report", " - Let us know if you have any issues or suggestions."),
@@ -451,10 +507,25 @@ func buildMenu() {
     clickRightClickItem.target = menuHandler
     menuHandler.clickRightClickItem = clickRightClickItem
     clickMenu.addItem(clickRightClickItem)
-    let clickMuteItem = NSMenuItem(title: "Mute/unmute", action: #selector(MenuHandler.setClickMute), keyEquivalent: "")
-    clickMuteItem.target = menuHandler
-    menuHandler.clickMuteItem = clickMuteItem
-    clickMenu.addItem(clickMuteItem)
+    clickMenu.addItem(.separator())
+    let clickMuteMenu = NSMenu()
+    let clickMuteMicrophoneItem = NSMenuItem(title: "Mute microphone", action: #selector(MenuHandler.setClickMuteMicrophone), keyEquivalent: "")
+    clickMuteMicrophoneItem.target = menuHandler
+    menuHandler.clickMuteMicrophoneItem = clickMuteMicrophoneItem
+    clickMuteMenu.addItem(clickMuteMicrophoneItem)
+    let clickMutePlaybackItem = NSMenuItem(title: "Mute playback", action: #selector(MenuHandler.setClickMutePlayback), keyEquivalent: "")
+    clickMutePlaybackItem.target = menuHandler
+    menuHandler.clickMutePlaybackItem = clickMutePlaybackItem
+    clickMuteMenu.addItem(clickMutePlaybackItem)
+    let clickMuteMicrophoneAndPlaybackItem = NSMenuItem(title: "Mute microphone and playback", action: #selector(MenuHandler.setClickMuteMicrophoneAndPlayback), keyEquivalent: "")
+    clickMuteMicrophoneAndPlaybackItem.target = menuHandler
+    menuHandler.clickMuteMicrophoneAndPlaybackItem = clickMuteMicrophoneAndPlaybackItem
+    clickMuteMenu.addItem(clickMuteMicrophoneAndPlaybackItem)
+    let clickMuteSub = NSMenuItem(title: "Mute", action: nil, keyEquivalent: "")
+    clickMuteSub.submenu = clickMuteMenu
+    menuHandler.clickMuteMenuItem = clickMuteSub
+    clickMenu.addItem(clickMuteSub)
+    clickMenu.addItem(.separator())
     let clickPlayPauseItem = NSMenuItem(title: "Play/Pause", action: #selector(MenuHandler.setClickPlayPause), keyEquivalent: "")
     clickPlayPauseItem.target = menuHandler
     menuHandler.clickPlayPauseItem = clickPlayPauseItem
@@ -480,10 +551,25 @@ func buildMenu() {
     doubleClickRightClickItem.target = menuHandler
     menuHandler.doubleClickRightClickItem = doubleClickRightClickItem
     doubleClickMenu.addItem(doubleClickRightClickItem)
-    let doubleClickMuteItem = NSMenuItem(title: "Mute/unmute", action: #selector(MenuHandler.setDoubleClickMute), keyEquivalent: "")
-    doubleClickMuteItem.target = menuHandler
-    menuHandler.doubleClickMuteItem = doubleClickMuteItem
-    doubleClickMenu.addItem(doubleClickMuteItem)
+    doubleClickMenu.addItem(.separator())
+    let doubleClickMuteMenu = NSMenu()
+    let doubleClickMuteMicrophoneItem = NSMenuItem(title: "Mute microphone", action: #selector(MenuHandler.setDoubleClickMuteMicrophone), keyEquivalent: "")
+    doubleClickMuteMicrophoneItem.target = menuHandler
+    menuHandler.doubleClickMuteMicrophoneItem = doubleClickMuteMicrophoneItem
+    doubleClickMuteMenu.addItem(doubleClickMuteMicrophoneItem)
+    let doubleClickMutePlaybackItem = NSMenuItem(title: "Mute playback", action: #selector(MenuHandler.setDoubleClickMutePlayback), keyEquivalent: "")
+    doubleClickMutePlaybackItem.target = menuHandler
+    menuHandler.doubleClickMutePlaybackItem = doubleClickMutePlaybackItem
+    doubleClickMuteMenu.addItem(doubleClickMutePlaybackItem)
+    let doubleClickMuteMicrophoneAndPlaybackItem = NSMenuItem(title: "Mute microphone and playback", action: #selector(MenuHandler.setDoubleClickMuteMicrophoneAndPlayback), keyEquivalent: "")
+    doubleClickMuteMicrophoneAndPlaybackItem.target = menuHandler
+    menuHandler.doubleClickMuteMicrophoneAndPlaybackItem = doubleClickMuteMicrophoneAndPlaybackItem
+    doubleClickMuteMenu.addItem(doubleClickMuteMicrophoneAndPlaybackItem)
+    let doubleClickMuteSub = NSMenuItem(title: "Mute", action: nil, keyEquivalent: "")
+    doubleClickMuteSub.submenu = doubleClickMuteMenu
+    menuHandler.doubleClickMuteMenuItem = doubleClickMuteSub
+    doubleClickMenu.addItem(doubleClickMuteSub)
+    doubleClickMenu.addItem(.separator())
     let doubleClickPlayPauseItem = NSMenuItem(title: "Play/Pause", action: #selector(MenuHandler.setDoubleClickPlayPause), keyEquivalent: "")
     doubleClickPlayPauseItem.target = menuHandler
     menuHandler.doubleClickPlayPauseItem = doubleClickPlayPauseItem
@@ -509,6 +595,20 @@ func buildMenu() {
     longPressDoubleItem.target = menuHandler
     menuHandler.longPressDoubleItem = longPressDoubleItem
     longPressMenu.addItem(longPressDoubleItem)
+    longPressMenu.addItem(.separator())
+    let longPressMuteMicrophoneItem = NSMenuItem(title: "Mute microphone", action: #selector(MenuHandler.setLongPressMuteMicrophone), keyEquivalent: "")
+    longPressMuteMicrophoneItem.target = menuHandler
+    menuHandler.longPressMuteMicrophoneItem = longPressMuteMicrophoneItem
+    longPressMenu.addItem(longPressMuteMicrophoneItem)
+    let longPressMutePlaybackItem = NSMenuItem(title: "Mute playback", action: #selector(MenuHandler.setLongPressMutePlayback), keyEquivalent: "")
+    longPressMutePlaybackItem.target = menuHandler
+    menuHandler.longPressMutePlaybackItem = longPressMutePlaybackItem
+    longPressMenu.addItem(longPressMutePlaybackItem)
+    let longPressMuteMicrophoneAndPlaybackItem = NSMenuItem(title: "Mute microphone and playback", action: #selector(MenuHandler.setLongPressMuteMicrophoneAndPlayback), keyEquivalent: "")
+    longPressMuteMicrophoneAndPlaybackItem.target = menuHandler
+    menuHandler.longPressMuteMicrophoneAndPlaybackItem = longPressMuteMicrophoneAndPlaybackItem
+    longPressMenu.addItem(longPressMuteMicrophoneAndPlaybackItem)
+    longPressMenu.addItem(.separator())
 
     let toggleModeMenu = NSMenu()
     let toggleAudioScrollItem = NSMenuItem(title: ModeTogglePair.audioScroll.title, action: #selector(MenuHandler.setLongPressToggleAudioScroll), keyEquivalent: "")
@@ -554,10 +654,59 @@ func buildMenu() {
 
     menu.addItem(NSMenuItem.separator())
 
-    let ledItem = NSMenuItem(title: "LED Light", action: #selector(MenuHandler.toggleLED), keyEquivalent: "")
-    ledItem.target = menuHandler
-    menuHandler.ledItem = ledItem
-    menu.addItem(ledItem)
+    // LED submenu, like Griffin's original Light settings. Settings nest under the mode they
+    // belong to (Resting Brightness > Off / Brightness, Pulse > Pulse Speed).
+    // Track System Volume remains a plain clickable item.
+    let ledMenu = NSMenu()
+    for mode in LEDMode.allCases {
+        let item = NSMenuItem(title: mode.title, action: nil, keyEquivalent: "")
+        item.representedObject = mode.rawValue
+        switch mode {
+        case .alwaysOn:
+            let brightnessMenu = NSMenu()
+            let offItem = NSMenuItem(title: LEDMode.off.title, action: #selector(MenuHandler.selectLEDMode(_:)), keyEquivalent: "")
+            offItem.target = menuHandler
+            offItem.representedObject = LEDMode.off.rawValue
+            menuHandler.ledModeItems[.off] = offItem
+            brightnessMenu.addItem(offItem)
+            brightnessMenu.addItem(NSMenuItem.separator())
+            for level in LEDBrightness.allCases {
+                let sub = NSMenuItem(title: level.title, action: #selector(MenuHandler.selectLEDBrightness(_:)), keyEquivalent: "")
+                sub.target = menuHandler
+                sub.representedObject = Int(level.rawValue)
+                menuHandler.ledBrightnessItems[level] = sub
+                brightnessMenu.addItem(sub)
+            }
+            item.submenu = brightnessMenu
+        case .pulse:
+            let pulseSpeedMenu = NSMenu()
+            for speed in LEDPulseSpeed.allCases {
+                let sub = NSMenuItem(title: speed.title, action: #selector(MenuHandler.selectLEDPulseSpeed(_:)), keyEquivalent: "")
+                sub.target = menuHandler
+                sub.representedObject = speed.rawValue
+                menuHandler.ledPulseSpeedItems[speed] = sub
+                pulseSpeedMenu.addItem(sub)
+            }
+            item.submenu = pulseSpeedMenu
+        case .off:
+            continue
+        case .trackVolume:
+            item.action = #selector(MenuHandler.selectLEDMode(_:))
+            item.target = menuHandler
+        }
+        menuHandler.ledModeItems[mode] = item
+        ledMenu.addItem(item)
+        if mode == .alwaysOn {
+            let ledVUMeterItem = NSMenuItem(title: "VU Meter", action: #selector(MenuHandler.toggleVUMeter), keyEquivalent: "")
+            ledVUMeterItem.target = menuHandler
+            menuHandler.ledVUMeterItem = ledVUMeterItem
+            ledMenu.addItem(ledVUMeterItem)
+        }
+    }
+
+    let ledSub = NSMenuItem(title: "LED", action: nil, keyEquivalent: "")
+    ledSub.submenu = ledMenu
+    menu.addItem(ledSub)
 
     let configScriptsItem = NSMenuItem(title: "Configure Scripts...", action: #selector(MenuHandler.configureScripts), keyEquivalent: "")
     configScriptsItem.target = menuHandler

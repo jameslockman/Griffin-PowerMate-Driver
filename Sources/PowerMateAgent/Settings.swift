@@ -25,8 +25,8 @@ let kLEDEnabled       = "ledEnabled"
 // VU meter defaults to true for existing users; only false if explicitly disabled.
 var vuMeterEnabled = defaults.object(forKey: kVUMeter) == nil ? true : defaults.bool(forKey: kVUMeter)
 
-// LED light defaults to on; when off, every LED update is sent as 0 (see setLEDOffMain).
-var ledEnabled = defaults.object(forKey: kLEDEnabled) == nil ? true : defaults.bool(forKey: kLEDEnabled)
+// LED mode, brightness and pulse speed live in LEDControl.swift (ledMode replaces the
+// 1.0.21 kLEDEnabled flag, which is still read once for migration and kept in sync).
 
 // MARK: - Click action
 
@@ -39,7 +39,9 @@ enum ClickAction: Equatable {
     case none
     case leftClick
     case rightClick
-    case mute
+    case muteMicrophone
+    case mutePlayback
+    case muteMicrophoneAndPlayback
     case playPause
     case custom(KeyBinding)
 }
@@ -62,7 +64,10 @@ extension ClickAction: Codable {
             switch raw {
             case "leftClick":  self = .leftClick
             case "rightClick": self = .rightClick
-            case "mute":       self = .mute
+            case "mute":       self = .mutePlayback
+            case "muteMicrophone": self = .muteMicrophone
+            case "mutePlayback": self = .mutePlayback
+            case "muteMicrophoneAndPlayback": self = .muteMicrophoneAndPlayback
             case "playPause":  self = .playPause
             default:           self = .none
             }
@@ -74,7 +79,8 @@ extension ClickAction: Codable {
 
     func encode(to encoder: Encoder) throws {
         switch self {
-        case .none, .leftClick, .rightClick, .mute, .playPause:
+        case .none, .leftClick, .rightClick, .muteMicrophone, .mutePlayback,
+             .muteMicrophoneAndPlayback, .playPause:
             var container = encoder.singleValueContainer()
             try container.encode(rawCaseName)
         case .custom(let binding):
@@ -88,15 +94,17 @@ extension ClickAction: Codable {
         case .none:       return "none"
         case .leftClick:  return "leftClick"
         case .rightClick: return "rightClick"
-        case .mute:       return "mute"
+        case .muteMicrophone:            return "muteMicrophone"
+        case .mutePlayback:              return "mutePlayback"
+        case .muteMicrophoneAndPlayback: return "muteMicrophoneAndPlayback"
         case .playPause:  return "playPause"
         case .custom:     return "custom"
         }
     }
 }
 
-/// Executes a configured click or double-click action. Shift swaps mute/play-pause for each
-/// other, matching the original audio-mode-only behavior.
+/// Executes a configured click or double-click action. Shift swaps playback mute/play-pause,
+/// matching the original audio-mode-only behavior.
 func performClickAction(_ action: ClickAction) {
     switch action {
     case .none:
@@ -105,8 +113,12 @@ func performClickAction(_ action: ClickAction) {
         postMouseClick(button: .left)
     case .rightClick:
         postMouseClick(button: .right)
-    case .mute:
+    case .muteMicrophone:
+        toggleMicrophoneMute()
+    case .mutePlayback:
         NSEvent.modifierFlags.contains(.shift) ? togglePlayPause() : toggleMute()
+    case .muteMicrophoneAndPlayback:
+        toggleMicrophoneAndPlaybackMute()
     case .playPause:
         NSEvent.modifierFlags.contains(.shift) ? toggleMute() : togglePlayPause()
     case .custom(let binding):
@@ -150,6 +162,9 @@ enum LongPressAction: Codable, Equatable {
     case rightClick
     case leftClick
     case doubleClick
+    case muteMicrophone
+    case mutePlayback
+    case muteMicrophoneAndPlayback
     case toggleMode(ModeTogglePair)
     case toggleFineScroll
     case runScript
