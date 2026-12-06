@@ -10,7 +10,7 @@ let ledQueue = DispatchQueue(label: "com.powermate.agent.led", qos: .utility)
 // MARK: - LED mode
 
 // The LED's resting behavior, chosen in the LED submenu. Mirrors the options of Griffin's
-// original PowerMate software: Off, Always On, Track System Volume, Pulse.
+// original PowerMate software: Off, Resting Brightness, Track System Volume, Pulse.
 //
 // - off:         LED stays dark.
 // - alwaysOn:    steady at the chosen brightness. Turning-throb, button flash, mode-change flash
@@ -24,7 +24,7 @@ enum LEDMode: String, CaseIterable {
     var title: String {
         switch self {
         case .off:         return "Off"
-        case .alwaysOn:    return "Always On"
+        case .alwaysOn:    return "Resting Brightness"
         case .trackVolume: return "Track System Volume"
         case .pulse:       return "Pulse"
         }

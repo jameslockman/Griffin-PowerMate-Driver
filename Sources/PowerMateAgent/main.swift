@@ -290,6 +290,12 @@ driver.onLongPress = {
                 let location = cocoaToQuartz(cocoa)
                 postDoubleClick(at: location)
             }
+        case .muteMicrophone:
+            toggleMicrophoneMute()
+        case .mutePlayback:
+            toggleMute()
+        case .muteMicrophoneAndPlayback:
+            toggleMicrophoneAndPlaybackMute()
         case .toggleMode(let pair):
             DispatchQueue.main.async {
                 // The audio meter follows defaultSettings.mode specifically, so only touch it

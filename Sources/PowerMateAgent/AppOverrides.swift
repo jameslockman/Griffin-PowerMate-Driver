@@ -38,7 +38,7 @@ private func loadDefaultSettings() -> AppSettings {
     // clickAction used to only apply in audio mode; preserve that for existing users instead of
     // migrating a stored mute/playPause value that was never actually exercised outside audio mode.
     if defaults.bool(forKey: kAudioControl) {
-        settings.clickAction = defaults.string(forKey: kClickAction) == "playPause" ? .playPause : .mute
+        settings.clickAction = defaults.string(forKey: kClickAction) == "playPause" ? .playPause : .mutePlayback
     } else {
         settings.clickAction = .leftClick
     }
