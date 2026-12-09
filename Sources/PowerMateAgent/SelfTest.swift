@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 import ApplicationServices
 
-// MARK: - Headless self-tests
+// MARK: - Self-tests
 //
 // Verbs that exercise the hold-key primitives without a PowerMate attached and without
 // starting the agent proper. They run before the driver seizes the device or the status item
@@ -28,6 +28,7 @@ import ApplicationServices
 //                                                   whether a modifier-held-then-combo report is
 //                                                   this app's logic or something in how AppKit
 //                                                   dispatches real events to a local monitor
+//   PowerMateAgent --selftest-keypress-reset        exercises reset, save and cancel in the dialog
 //
 // All print what they did and exit 0; anything else returns and startup continues as usual.
 
@@ -47,6 +48,8 @@ func runSelfTestIfRequested() {
         runCaptureButtonSelfTest()
     case "--selftest-capture":
         runCaptureSelfTest()
+    case "--selftest-keypress-reset":
+        runKeypressResetSelfTest()
     default:
         return
     }
@@ -202,8 +205,103 @@ private func runCaptureButtonSelfTest() {
         check("bare Option alone -> Option binding", button.binding, expectedKeyCode: 0x3A, expectedFlags: [])
     }
 
+    // Escape is a valid keypress-mode binding, not a way to cancel key capture.
+    do {
+        let button = KeyCaptureButton(binding: KeyBinding(keyCode: 0, label: "seed"))
+        let event = keyEvent(.keyDown, keyCode: 0x35, modifierFlags: [], chars: "\u{1B}")
+        let forwardedEvent = eventAfterCaptureMonitor(event, captureButton: button)
+        check("Escape -> Escape binding", button.binding, expectedKeyCode: 0x35, expectedFlags: [])
+        if forwardedEvent == nil {
+            print("selftest-capture-button: PASS Escape is swallowed before reaching the alert")
+        } else {
+            print("selftest-capture-button: FAIL Escape was forwarded to the alert")
+            anyFailed = true
+        }
+    }
+
     if anyFailed {
         exit(1)
+    }
+}
+
+private func runKeypressResetSelfTest() {
+    _ = NSApplication.shared
+    let original = KeyBinding(keyCode: 0x11, label: "T")
+    let edited = KeyBinding(keyCode: 0x35, label: "⎋ Escape")
+    var settings = AppSettings()
+    settings.mode = .audio
+    for direction in TurnDirection.allCases {
+        for slot in TurnSlot.allCases {
+            settings.setKeypressBinding(original, for: direction, slot: slot)
+        }
+    }
+
+    func descendants(_ view: NSView) -> [NSView] {
+        [view] + view.subviews.flatMap { descendants($0) }
+    }
+
+    for choice in ["Save", "Cancel", "Edit then Save"] {
+        var finished = false
+        var resetStayedOpen = false
+        var resetBindingsCorrect = false
+        var replacedDefault: KeyBinding?
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            guard !finished,
+                  let window = NSApp.modalWindow,
+                  let contentView = window.contentView else {
+                NSApp.abortModal()
+                return
+            }
+            let views = descendants(contentView)
+            let captureButtons = views.compactMap { $0 as? KeyCaptureButton }
+            guard captureButtons.count == TurnDirection.allCases.count * TurnSlot.allCases.count,
+                  let reset = views.compactMap({ $0 as? NSButton }).first(where: { $0.title == "Reset to Defaults" }),
+                  let finish = views.compactMap({ $0 as? NSButton }).first(where: { $0.title == (choice == "Cancel" ? "Cancel" : "Save") }) else {
+                NSApp.abortModal()
+                return
+            }
+            captureButtons[0].performClick(nil)
+            reset.performClick(nil)
+            let expected = defaultKeypressBindings().values.flatMap { $0.values }.map(\.label).sorted()
+            resetBindingsCorrect = captureButtons.map(\.binding.label).sorted() == expected
+                && captureButtons.allSatisfy { $0.title == $0.binding.label }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                guard !finished else { return }
+                resetStayedOpen = NSApp.modalWindow === window
+                if choice == "Edit then Save" {
+                    replacedDefault = captureButtons[0].binding
+                    captureButtons[0].binding = edited
+                }
+                finish.performClick(nil)
+            }
+        }
+        let result = showConfigureKeypressMode(for: settings)
+        finished = true
+        let bindings = result?.keypressBindings.values.flatMap { $0.values }
+        let expected = defaultKeypressBindings().values.flatMap { $0.values }
+        let resultCorrect: Bool
+        if choice == "Cancel" {
+            resultCorrect = result == nil && settings.keypressBinding(for: .right, slot: .plain) == original
+        } else if choice == "Edit then Save" {
+            resultCorrect = bindings?.filter { $0 == edited }.count == 1
+                && bindings?.count == expected.count
+                && expected.allSatisfy { binding in
+                    bindings?.filter { $0 == binding }.count
+                        == expected.filter { $0 == binding }.count - (binding == replacedDefault ? 1 : 0)
+                }
+        } else {
+            resultCorrect = result?.keypressBindings == defaultKeypressBindings()
+        }
+        if let result, result.mode != settings.mode {
+            print("selftest-keypress-reset: FAIL reset changed unrelated settings")
+            exit(1)
+        }
+        if resetStayedOpen && resetBindingsCorrect && resultCorrect {
+            print("selftest-keypress-reset: PASS reset then \(choice)")
+        } else {
+            print("selftest-keypress-reset: FAIL reset then \(choice) — open=\(resetStayedOpen), defaults=\(resetBindingsCorrect), result=\(resultCorrect)")
+            exit(1)
+        }
     }
 }
 
