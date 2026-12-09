@@ -124,10 +124,6 @@ extension AppSettings {
     mutating func setKeypressBinding(_ binding: KeyBinding, for direction: TurnDirection, slot: TurnSlot) {
         keypressBindings[direction, default: [:]][slot] = binding
     }
-
-    mutating func resetKeypressBindingsToDefaults() {
-        keypressBindings = defaultKeypressBindings()
-    }
 }
 
 // MARK: - Real-time modifier tracking
@@ -320,7 +316,7 @@ final class KeyCaptureButton: NSButton {
         modifierState = ModifierCaptureState()
         let mask: NSEvent.EventTypeMask = capturesModifiersAlone ? [.keyDown, .flagsChanged] : [.keyDown]
         monitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
-            self?.processCaptureEvent(event) ?? event
+            eventAfterCaptureMonitor(event, captureButton: self)
         }
     }
 
@@ -354,12 +350,6 @@ final class KeyCaptureButton: NSButton {
 
     private func finishCapture(with event: NSEvent) {
         stopMonitoring()
-        // Escape cancels the capture instead of being recorded, matching the usual
-        // shortcut-recorder convention.
-        guard event.keyCode != 0x35 else {
-            updateTitle()
-            return
-        }
         let keyCode = CGKeyCode(event.keyCode)
         let flags = cgEventFlags(from: event.modifierFlags)
         let label = modifierPrefix(for: flags) + keyLabel(for: keyCode, event: event)
@@ -378,6 +368,11 @@ final class KeyCaptureButton: NSButton {
         monitor = nil
         if KeyCaptureButton.activeCapture === self { KeyCaptureButton.activeCapture = nil }
     }
+}
+
+func eventAfterCaptureMonitor(_ event: NSEvent, captureButton: KeyCaptureButton?) -> NSEvent? {
+    guard let captureButton else { return event }
+    return captureButton.processCaptureEvent(event)
 }
 
 // MARK: - Custom keypress menu/pop-up titling
@@ -455,9 +450,25 @@ func showCaptureCustomKeypress(current: KeyBinding?) -> KeyBinding? {
 
 // MARK: - Configure Keypress Mode dialog
 
+final class KeypressResetHandler: NSObject {
+    let captureButtons: [TurnDirection: [TurnSlot: KeyCaptureButton]]
+
+    init(captureButtons: [TurnDirection: [TurnSlot: KeyCaptureButton]]) {
+        self.captureButtons = captureButtons
+    }
+
+    @objc func reset() {
+        for (direction, slots) in captureButtons {
+            for button in slots.values {
+                button.cancelCapture()
+                button.binding = defaultBinding(for: direction)
+            }
+        }
+    }
+}
+
 /// Presents the Configure Keypress Mode dialog seeded with `settings`'s current bindings.
-/// Returns the updated settings if the user clicked Save or Reset to Defaults, or nil if
-/// the dialog was cancelled.
+/// Returns the updated settings if the user clicked Save, or nil if the dialog was cancelled.
 @discardableResult
 func showConfigureKeypressMode(for settings: AppSettings) -> AppSettings? {
     let alert = NSAlert()
@@ -465,7 +476,7 @@ func showConfigureKeypressMode(for settings: AppSettings) -> AppSettings? {
     alert.informativeText = "Set the key sent for each turn direction. Hold a modifier, or the PowerMate button, while turning to use that column instead of the plain \"Turn\" column.\n\nWhen recording a key, hold Control/Option/Shift/Command as part of the key press to include them, e.g. Control-Option-{ or Command-Shift-Q."
     alert.addButton(withTitle: "Save")
     alert.addButton(withTitle: "Cancel")
-    alert.addButton(withTitle: "Reset to Defaults")
+    let resetButton = alert.addButton(withTitle: "Reset to Defaults")
 
     let rowLabelWidth: CGFloat = 76
     let colWidth: CGFloat      = 96
@@ -512,9 +523,12 @@ func showConfigureKeypressMode(for settings: AppSettings) -> AppSettings? {
     }
 
     alert.accessoryView = container
+    let resetHandler = KeypressResetHandler(captureButtons: captureButtons)
+    resetButton.target = resetHandler
+    resetButton.action = #selector(KeypressResetHandler.reset)
 
     NSApp.activate(ignoringOtherApps: true)
-    let response = alert.runModal()
+    let response = withExtendedLifetime(resetHandler) { alert.runModal() }
 
     // Cancel any capture left running (e.g. Save/Cancel clicked mid-recording) so the local
     // event monitor doesn't leak and keep swallowing keystrokes after the dialog closes.
@@ -530,10 +544,6 @@ func showConfigureKeypressMode(for settings: AppSettings) -> AppSettings? {
                 updated.setKeypressBinding(button.binding, for: direction, slot: slot)
             }
         }
-        return updated
-    case .alertThirdButtonReturn:
-        var updated = settings
-        updated.resetKeypressBindingsToDefaults()
         return updated
     default:
         return nil

@@ -52,7 +52,9 @@ In **scroll mode**, turning the knob scrolls vertically and **Shift + turn** scr
 
 Enable **Default to horizontal scroll** in the menu to swap the axes — turning without a modifier scrolls horizontally, and Shift + turn scrolls vertically. **Reverse scroll direction** reverses whichever axis is currently active.
 
-**Keypress mode**: instead of scrolling or adjusting volume, turning the knob can send a fully configurable keystroke. Enable **Keypress mode** in the menu, then open **Configure Keypress Mode...** to set the key sent for right-turn and left-turn — and, separately, what's sent when you hold **Shift**, **Option**, **Command**, or the PowerMate button while turning. Click a key field and press the key (with any modifiers held down) you want recorded — for example, holding Control-Option while pressing **{** records that whole combination.
+**Keypress mode**: instead of scrolling or adjusting volume, turning the knob can send a fully configurable keystroke. Enable **Keypress mode** in the menu, then open **Configure Keypress Mode...** to set the key sent for right-turn and left-turn — and, separately, what's sent when you hold **Shift**, **Option**, **Command**, or the PowerMate button while turning. Click a key field and press the key (with any modifiers held down) you want recorded — for example, holding Control-Option while pressing **{** records that whole combination. **Escape can also be recorded as a binding**; while a field is recording, use **Cancel** to close the dialog without saving.
+
+**Reset to Defaults** restores the displayed key bindings without saving them. Choose **Save** to apply them or **Cancel** to keep the previous bindings.
 
 <img width="450"  alt="Script execution mode" src="/images/configureKeypress.png" />
 
@@ -252,6 +254,16 @@ Posting events may require **Input Monitoring** (or **Accessibility**) in **Syst
 - Apple IOKit HID: `IOHIDManager`, `IOHIDDeviceOpen`, `IOHIDDeviceRegisterInputReportCallback`
 
 ### Versions
+
+#### 1.0.23
+
+**Keypress mode**: You can now send the ``esc`` key in keypress mode. Thank you to GitHub user @juanho for the great suggestion!
+
+#### 1.0.22
+
+**LED Controls:** You can now set the resting brightness as well as disable the LED altogether. Thank you GitHub user @jcr- for their work on these features!
+
+**Mute refinements:** You can now mute your microphone as well as your speaker.
 
 #### 1.0.21
 
